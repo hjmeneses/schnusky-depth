@@ -8,6 +8,8 @@
  *   - Motor de profundidad (schnusky-depth-engine): engine=<dll> engine_data=<carpeta data>
  *     engine_model=<.onnx> config=<carpeta de config de módulos>. Pone el filtro "Profundidad
  *     automática" en la foto y espera a que llene depth_map del shader antes de capturar.
+ *   - Otro filtro: filter=<id> mod=<dll> mod_data=<carpeta data> mapkey=<clave del mapa>. Con
+ *     filter distinto de shader_filter, <shader> se ignora (pon "-").
  */
 
 #include <obs.h>
@@ -147,6 +149,7 @@ int main(int argc, char **argv)
 	module_name = "libobs-opengl";
 #endif
 	const char *engine = NULL, *engine_data = NULL, *engine_model = NULL, *config = NULL;
+	const char *filter_id = "shader_filter", *mod_bin = NULL, *mod_data = NULL, *mapkey = "depth_map";
 	for (int i = first + 4; i < argc; i++) {
 		if (strncmp(argv[i], "engine=", 7) == 0)
 			engine = argv[i] + 7;
@@ -156,6 +159,14 @@ int main(int argc, char **argv)
 			engine_model = argv[i] + 13;
 		else if (strncmp(argv[i], "config=", 7) == 0)
 			config = argv[i] + 7;
+		else if (strncmp(argv[i], "filter=", 7) == 0)
+			filter_id = argv[i] + 7;
+		else if (strncmp(argv[i], "mod=", 4) == 0)
+			mod_bin = argv[i] + 4;
+		else if (strncmp(argv[i], "mod_data=", 9) == 0)
+			mod_data = argv[i] + 9;
+		else if (strncmp(argv[i], "mapkey=", 7) == 0)
+			mapkey = argv[i] + 7;
 	}
 	if (!obs_startup("en-US", config, NULL))
 		return 255;
@@ -188,6 +199,13 @@ int main(int argc, char **argv)
 		fprintf(stderr, "no se pudieron cargar image-source / obs-shaderfilter\n");
 		return 255;
 	}
+	if (mod_bin) {
+		obs_module_t *m = NULL;
+		if (obs_open_module(&m, mod_bin, mod_data) != MODULE_SUCCESS || !obs_init_module(m)) {
+			fprintf(stderr, "no se pudo cargar %s\n", mod_bin);
+			return 255;
+		}
+	}
 
 	obs_data_t *is = obs_data_create();
 	obs_data_set_string(is, "file", photo);
@@ -196,17 +214,21 @@ int main(int argc, char **argv)
 
 	int frames = 3;
 	obs_data_t *fs = obs_data_create();
-	obs_data_set_bool(fs, "from_file", true);
-	obs_data_set_string(fs, "shader_file_name", shader);
+	if (strcmp(filter_id, "shader_filter") == 0) {
+		obs_data_set_bool(fs, "from_file", true);
+		obs_data_set_string(fs, "shader_file_name", shader);
+	}
 	for (int i = first + 4; i < argc; i++) {
 		if (strncmp(argv[i], "n=", 2) == 0)
 			frames = atoi(argv[i] + 2);
-		else if (strncmp(argv[i], "engine", 6) == 0 || strncmp(argv[i], "config=", 7) == 0)
+		else if (strncmp(argv[i], "engine", 6) == 0 || strncmp(argv[i], "config=", 7) == 0 ||
+			 strncmp(argv[i], "filter=", 7) == 0 || strncmp(argv[i], "mod=", 4) == 0 ||
+			 strncmp(argv[i], "mod_data=", 9) == 0 || strncmp(argv[i], "mapkey=", 7) == 0)
 			continue;
 		else
 			put_setting(fs, argv[i]);
 	}
-	obs_source_t *filter = obs_source_create_private("shader_filter", "grab-filter", fs);
+	obs_source_t *filter = obs_source_create_private(filter_id, "grab-filter", fs);
 	obs_data_release(fs);
 	obs_source_filter_add(img, filter);
 
@@ -229,7 +251,7 @@ int main(int argc, char **argv)
 		for (int i = 0; i < 1200; i++) { // hasta 120 s
 			os_sleep_ms(100);
 			ss = obs_source_get_settings(filter);
-			map = obs_data_get_string(ss, "depth_map");
+			map = obs_data_get_string(ss, mapkey);
 			if (map && *map)
 				break;
 			obs_data_release(ss);
