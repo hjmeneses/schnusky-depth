@@ -5,6 +5,9 @@
  * Uso: framegrab [-gl | -d3d] <obs-dir> <foto> <shader> <salida-prefijo> [n=3] [clave=valor ...]
  *   - clave=valor va a los ajustes del filtro: números, true/false o texto (p. ej. depth_map=...).
  *   - Guarda <prefijo>-0.bmp ... cada 0.5 s de reloj real (elapsed_time avanza solo).
+ *   - Motor de profundidad (schnusky-depth-engine): engine=<dll> engine_data=<carpeta data>
+ *     engine_model=<.onnx> config=<carpeta de config de módulos>. Pone el filtro "Profundidad
+ *     automática" en la foto y espera a que llene depth_map del shader antes de capturar.
  */
 
 #include <obs.h>
@@ -143,7 +146,18 @@ int main(int argc, char **argv)
 	obs_set_nix_platform_display(display);
 	module_name = "libobs-opengl";
 #endif
-	if (!obs_startup("en-US", NULL, NULL))
+	const char *engine = NULL, *engine_data = NULL, *engine_model = NULL, *config = NULL;
+	for (int i = first + 4; i < argc; i++) {
+		if (strncmp(argv[i], "engine=", 7) == 0)
+			engine = argv[i] + 7;
+		else if (strncmp(argv[i], "engine_data=", 12) == 0)
+			engine_data = argv[i] + 12;
+		else if (strncmp(argv[i], "engine_model=", 13) == 0)
+			engine_model = argv[i] + 13;
+		else if (strncmp(argv[i], "config=", 7) == 0)
+			config = argv[i] + 7;
+	}
+	if (!obs_startup("en-US", config, NULL))
 		return 255;
 	struct dstr p = {0}, gfx = {0};
 #ifdef _WIN32
@@ -187,12 +201,50 @@ int main(int argc, char **argv)
 	for (int i = first + 4; i < argc; i++) {
 		if (strncmp(argv[i], "n=", 2) == 0)
 			frames = atoi(argv[i] + 2);
+		else if (strncmp(argv[i], "engine", 6) == 0 || strncmp(argv[i], "config=", 7) == 0)
+			continue;
 		else
 			put_setting(fs, argv[i]);
 	}
 	obs_source_t *filter = obs_source_create_private("shader_filter", "grab-filter", fs);
 	obs_data_release(fs);
 	obs_source_filter_add(img, filter);
+
+	obs_source_t *eng = NULL;
+	if (engine) {
+		obs_module_t *mod = NULL;
+		if (obs_open_module(&mod, engine, engine_data) != MODULE_SUCCESS || !obs_init_module(mod)) {
+			fprintf(stderr, "no se pudo cargar el motor %s\n", engine);
+			return 255;
+		}
+		obs_data_t *es = obs_data_create();
+		if (engine_model)
+			obs_data_set_string(es, "model_path", engine_model);
+		eng = obs_source_create_private("schnusky_depth_engine", "grab-engine", es);
+		obs_data_release(es);
+		obs_source_filter_add(img, eng);
+		uint64_t t0 = os_gettime_ns();
+		const char *map = "";
+		obs_data_t *ss = NULL;
+		for (int i = 0; i < 1200; i++) { // hasta 120 s
+			os_sleep_ms(100);
+			ss = obs_source_get_settings(filter);
+			map = obs_data_get_string(ss, "depth_map");
+			if (map && *map)
+				break;
+			obs_data_release(ss);
+			ss = NULL;
+		}
+		if (ss) {
+			printf("motor: depth_map = %s, depth_size = %.0f x %.0f, a los %.1f s\n", map,
+			       obs_data_get_double(ss, "depth_size_0"), obs_data_get_double(ss, "depth_size_1"),
+			       (os_gettime_ns() - t0) / 1e9);
+			obs_data_release(ss);
+		} else {
+			printf("motor: el shader no recibió el mapa en 120 s\n");
+		}
+		os_sleep_ms(500); // que el shader cargue la textura nueva
+	}
 
 	// La imagen se carga y el efecto se compila en los primeros ticks
 	for (int i = 0; i < 250 && obs_source_get_width(img) == 0; i++)
@@ -243,6 +295,10 @@ int main(int argc, char **argv)
 		obs_leave_graphics();
 	}
 
+	if (eng) {
+		obs_source_filter_remove(img, eng);
+		obs_source_release(eng);
+	}
 	obs_source_filter_remove(img, filter);
 	obs_source_release(filter);
 	obs_source_release(img);

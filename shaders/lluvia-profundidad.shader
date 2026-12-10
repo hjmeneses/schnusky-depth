@@ -105,6 +105,12 @@ uniform float density<
     float minimum = 0.0; float maximum = 1.0; float step = 0.01;
 > = 0.6;
 
+uniform int drops<
+    string label = "Gotas por columna (mas = lluvia mas tupida)";
+    string widget_type = "slider";
+    int minimum = 1; int maximum = 8; int step = 1;
+> = 2;
+
 uniform float change_rate<
     string label = "Cambio de caracteres (por segundo)";
     string widget_type = "slider";
@@ -1016,10 +1022,15 @@ float4 rainLayerP(float2 p, float2 S, float L, float sz, float lum, float blur, 
     float rows = ceil(S.y / cell.y) + 1.0;
 
     float v0 = speed * lerp(1.0, sz, 0.7);                       // atras caen mas despacio
-    float2 g1 = drop(col, row, 0.0, rows, t, v0, sd);
-    float2 g2 = drop(col, row, 1.0, rows, t, v0, sd);
-    float b = max(g1.x, g2.x);
-    float ph = max(g1.y, g2.y);
+    float b = 0.0;
+    float ph = 0.0;
+    for (int k = 0; k < 8; k++) {
+        if (k < drops) {
+            float2 g = drop(col, row, float(k), rows, t, v0, sd);
+            b = max(b, g.x);
+            ph = max(ph, g.y);
+        }
+    }
     if (b <= 0.0 && (mode == 0 || base_level <= 0.0))
         return float4(0.0, 0.0, 0.0, 0.0);
 

@@ -224,6 +224,7 @@ schnusky-depth
 <model_sha256>
 <input_size>
 <refined_edges>
+<depth_max_side>
 ```
 
 Ejemplo:
@@ -236,9 +237,10 @@ depth-anything-v2-small
 9a7e…
 518
 true
+1024
 ```
 
-Así, un cambio en el modelo, en sus pesos, en la resolución de entrada o en el refinado de bordes genera otra clave. Con la clave anterior (`sha256(bytes + model_id + version)`) esos cambios reutilizaban mapas viejos, y la concatenación sin separadores era ambigua.
+Así, un cambio en el modelo, en sus pesos, en la resolución de entrada, en el refinado de bordes o en el tamaño del mapa guardado (`depth_max_side`, lado mayor en px) genera otra clave. Con la clave anterior (`sha256(bytes + model_id + version)`) esos cambios reutilizaban mapas viejos, y la concatenación sin separadores era ambigua.
 
 Metadatos (`<key>.json`):
 
@@ -247,7 +249,8 @@ Metadatos (`<key>.json`):
   "contract_version": 1,
   "source_sha256": "…",
   "source_size": [4032, 3024],
-  "depth_size": [518, 389],
+  "depth_size": [1024, 768],
+  "depth_max_side": 1024,
   "model_id": "depth-anything-v2-small",
   "model_sha256": "…",
   "model_license": "Apache-2.0",
@@ -255,11 +258,12 @@ Metadatos (`<key>.json`):
   "encoding": "rg16-packed",
   "near": 1.0,
   "refined_edges": true,
-  "created_utc": "2026-12-10T12:00:00Z"
+  "created_utc": "2026-12-10T12:00:00Z",
+  "producer": "schnusky-depth-engine 0.1.0"
 }
 ```
 
-`depth_size` ya está reescalado al aspecto de la fuente (§3).
+`depth_size` ya está reescalado al aspecto de la fuente (§3). `input_size` es el lado menor que vio el modelo (un número). `producer` es opcional e informativo.
 
 El sufijo `.depth.png` del Hito 1 sigue siendo válido en el Hito 2: si existe junto a la imagen, **tiene prioridad sobre la caché**. Así el mapa manual siempre puede ganar.
 
