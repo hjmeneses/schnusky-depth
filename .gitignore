@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+build/
+build-*/
+# Foto de ejemplo del repo de Depth Anything V2 y sus mapas: no son nuestros
+samples/calle*

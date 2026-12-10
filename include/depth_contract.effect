@@ -1,0 +1,58 @@
+#define DEPTH_CONTRACT_VERSION 1
+
+uniform texture2d depth_map<string label = "Mapa de profundidad"; string widget_type = "file";>;
+uniform bool  depth_invert = false;
+uniform float depth_gamma<string widget_type = "slider"; float minimum = 0.01; float maximum = 4.0; float step = 0.01;> = 1.0;
+uniform float depth_edge_bias<string widget_type = "slider"; float minimum = -0.2; float maximum = 0.2; float step = 0.001;> = 0.0;
+// Opcional (§5): tamaño exacto del mapa en píxeles, tal como viene en el JSON. 0 = filtro del hardware.
+uniform float2 depth_size<string label = "Tamaño del mapa en px (opcional, 0 = automático)";> = {0.0, 0.0};
+
+// El único sampler de depth_map (§4: uno por textura). Load no usa sampler.
+sampler_state depth_linear {
+    Filter   = Linear;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+float depth_decode(float2 rg)
+{
+    return (rg.r * 65280.0 + rg.g * 255.0) / 65535.0;
+}
+
+// Un texel exacto, con el mismo borde que AddressU/V = Clamp
+float depth_texel(int2 p)
+{
+    p = clamp(p, int2(0, 0), int2(depth_size) - int2(1, 1));
+    return depth_decode(depth_map.Load(int3(p, 0)).rg);
+}
+
+// Bilineal sobre d ya decodificado: precisión completa en cualquier driver (§4)
+float depth_bilinear(float2 uv)
+{
+    float2 p = uv * depth_size - 0.5;
+    float2 f = frac(p);
+    int2 b = int2(floor(p));
+    float d00 = depth_texel(b);
+    float d10 = depth_texel(b + int2(1, 0));
+    float d01 = depth_texel(b + int2(0, 1));
+    float d11 = depth_texel(b + int2(1, 1));
+    return lerp(lerp(d00, d10, f.x), lerp(d01, d11, f.x), f.y);
+}
+
+// Profundidad decodificada, sin invertir ni gamma
+float depth_raw(float2 uv)
+{
+    if (depth_size.x >= 1.0 && depth_size.y >= 1.0)
+        return depth_bilinear(uv);
+    // SampleLevel y no Sample: se puede llamar dentro de bucles por capa
+    return depth_decode(depth_map.SampleLevel(depth_linear, uv, 0.0).rg);
+}
+
+// uv de la fuente (§6): con expansión de bordes en el filtro, convertir antes de llamar
+float depth_sample(float2 uv)
+{
+    float d = depth_raw(uv);
+    if (depth_invert)
+        d = 1.0 - d;
+    return pow(saturate(d), max(depth_gamma, 0.01));
+}

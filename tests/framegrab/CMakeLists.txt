@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.28)
+project(framegrab C)
+set(OBS_SRC "" CACHE PATH "obs-studio 33 sources")
+set(OBS_BUILD "${OBS_SRC}/build_x64" CACHE PATH "its build_x64")
+add_executable(framegrab main.c)
+target_include_directories(framegrab PRIVATE "${OBS_SRC}/libobs" "${OBS_BUILD}/config" "${OBS_SRC}/deps/w32-pthreads")
+target_link_libraries(framegrab PRIVATE "${OBS_BUILD}/libobs/Release/obs.lib")
+target_compile_definitions(framegrab PRIVATE _CRT_SECURE_NO_WARNINGS)
