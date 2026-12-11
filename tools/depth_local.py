@@ -4,8 +4,8 @@ El demo web guarda la disparidad como enteros sin normalizar (unos cientos de ni
 salida del modelo se toma en float, se normaliza y se empaqueta según el Depth Contract v1, así que
 el mapa usa todo el rango de 0 a 65535.
 
-Uso (entorno con onnxruntime: F:\\envs\\schnusky-depth):
-  F:\\envs\\schnusky-depth\\python.exe depth_local.py <foto> [--max-side 1024] [--input-size 518] [--cpu]
+Uso (Python con onnxruntime o onnxruntime-directml, numpy y Pillow):
+  python depth_local.py <foto> [--max-side 1024] [--input-size 518] [--cpu]
 
 Escribe <foto>.depth.png y <foto>.depth.json (metadatos de §8) junto a la foto e imprime depth_size.
 Modelo: onnx-community/depth-anything-v2-small, onnx/model.onnx (Apache-2.0). Ruta por defecto en
@@ -31,8 +31,7 @@ from encode_depth import decode, encode  # noqa: E402
 CONTRACT_VERSION = 1
 MODEL_ID = "depth-anything-v2-small"
 MODEL_LICENSE = "Apache-2.0"
-DEFAULT_MODEL = os.environ.get("SCHNUSKY_DEPTH_MODEL",
-                               r"F:\envs\schnusky-depth\models\depth-anything-v2-small.onnx")
+DEFAULT_MODEL = os.environ.get("SCHNUSKY_DEPTH_MODEL", "depth-anything-v2-small.onnx")
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 

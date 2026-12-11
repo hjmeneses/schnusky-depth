@@ -1,7 +1,7 @@
 # Depth Contract v1
 
 > SchnuskySoft — contrato común para consumir mapas de profundidad en shaders de OBS.
-> Estado: **borrador** · Versión: `1` · Primer consumidor: Matrix Depth Shader (Hito 1)
+> Estado: **v1 publicado** · Versión: `1` · Productor de referencia: [Schnusky Depth Engine](https://github.com/hjmeneses/schnusky-depth-engine)
 > Revisión 2026-12-10: verificaciones V1–V4 hechas en OBS 33 (§9); cambian el muestreo (§4, §6) y los uniforms (§5).
 
 ## 1. Propósito
@@ -325,7 +325,7 @@ Nota: `tests/depth_test.shader` usa a propósito dos samplers sobre la misma tex
 | Shader | Estado | Usa |
 |---|---|---|
 | Lluvia digital (Matrix) | **Hito 1 hecho:** `shaders/lluvia-profundidad.shader` | dos modos. **Oclusión** (§7): capas a profundidad fija que pasan entre los objetos. **Por bandas**: la escena se reparte en 2 a 5 bandas de profundidad y cada una lleva su propia lluvia, con tamaño, velocidad, brillo y desenfoque según su distancia |
-| Bokeh | Planeado | radio de CoC desde `depth_sample` |
+| Bokeh | **Hecho:** [Schnusky FX](https://github.com/hjmeneses/schnusky-fx) 0.1.2, pack Optical Bokeh | CoC desde el mapa: `abs(d + depth_edge_bias - focal_distance) * falloff`; el mapa tiene prioridad sobre la máscara |
 | Fog | Planeado | densidad por profundidad |
 | Particles | Planeado | oclusión |
 | Parallax | Planeado | desplazamiento UV |
