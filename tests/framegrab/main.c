@@ -5,7 +5,7 @@
  * Uso: framegrab [-gl | -d3d] <obs-dir> <foto> <shader> <salida-prefijo> [n=3] [clave=valor ...]
  *   - clave=valor va a los ajustes del filtro: números, true/false o texto (p. ej. depth_map=...).
  *   - Guarda <prefijo>-0.bmp ... cada 0.5 s de reloj real (elapsed_time avanza solo).
- *   - Motor de profundidad (schnusky-depth-engine): engine=<dll> engine_data=<carpeta data>
+ *   - Motor de profundidad (schnusky-depth-engine): engine=<dll> engine_data=<carpeta data> engine_click=<botón>
  *     engine_model=<.onnx> config=<carpeta de config de módulos>. Pone el filtro "Profundidad
  *     automática" en la foto y espera a que llene depth_map del shader antes de capturar.
  *   - Otro filtro: filter=<id> mod=<dll> mod_data=<carpeta data> mapkey=<clave del mapa>. Con
@@ -31,7 +31,7 @@
 static void log_handler(int level, const char *fmt, va_list args, void *param)
 {
 	(void)param;
-	if (level > LOG_WARNING)
+	if (level > LOG_WARNING && !getenv("FRAMEGRAB_VERBOSE"))
 		return;
 	char buf[8192];
 	vsnprintf(buf, sizeof(buf), fmt, args);
@@ -148,7 +148,7 @@ int main(int argc, char **argv)
 	obs_set_nix_platform_display(display);
 	module_name = "libobs-opengl";
 #endif
-	const char *engine = NULL, *engine_data = NULL, *engine_model = NULL, *config = NULL;
+	const char *engine = NULL, *engine_data = NULL, *engine_model = NULL, *engine_click = NULL, *config = NULL;
 	const char *filter_id = "shader_filter", *mod_bin = NULL, *mod_data = NULL, *mapkey = "depth_map";
 	for (int i = first + 4; i < argc; i++) {
 		if (strncmp(argv[i], "engine=", 7) == 0)
@@ -157,6 +157,8 @@ int main(int argc, char **argv)
 			engine_data = argv[i] + 12;
 		else if (strncmp(argv[i], "engine_model=", 13) == 0)
 			engine_model = argv[i] + 13;
+		else if (strncmp(argv[i], "engine_click=", 13) == 0)
+			engine_click = argv[i] + 13;
 		else if (strncmp(argv[i], "config=", 7) == 0)
 			config = argv[i] + 7;
 		else if (strncmp(argv[i], "filter=", 7) == 0)
@@ -245,10 +247,19 @@ int main(int argc, char **argv)
 		eng = obs_source_create_private("schnusky_depth_engine", "grab-engine", es);
 		obs_data_release(es);
 		obs_source_filter_add(img, eng);
+		if (engine_click) {
+			// Pulsa un botón de las propiedades del motor (p. ej. download)
+			obs_properties_t *props = obs_source_properties(eng);
+			obs_property_t *b = obs_properties_get(props, engine_click);
+			printf("motor: botón %s %s\n", engine_click, b ? "pulsado" : "no está");
+			if (b)
+				obs_property_button_clicked(b, eng);
+			obs_properties_destroy(props);
+		}
 		uint64_t t0 = os_gettime_ns();
 		const char *map = "";
 		obs_data_t *ss = NULL;
-		for (int i = 0; i < 1200; i++) { // hasta 120 s
+		for (int i = 0; i < (engine_click ? 6000 : 1200); i++) { // hasta 120 s (600 s si descarga)
 			os_sleep_ms(100);
 			ss = obs_source_get_settings(filter);
 			map = obs_data_get_string(ss, mapkey);
