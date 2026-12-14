@@ -6,6 +6,8 @@
 
 Un formato común para que los shaders de OBS usen **mapas de profundidad**: qué parte de una foto está cerca y qué parte está lejos. Quien hace el mapa y quien lo usa no necesitan conocerse: cualquier shader que siga el contrato funciona con cualquier productor.
 
+![samples/calle.jpg, su mapa guardado como PNG del contrato (16 bits en R y G) y el mismo mapa decodificado: blanco = cerca](images/depth-contract.png)
+
 - [`DEPTH_CONTRACT.md`](DEPTH_CONTRACT.md): el **Depth Contract v1**. Semántica (1 = cerca), codificación en PNG (16 bits empaquetados en R y G), parámetros de los shaders, oclusión, caché y lo medido en OBS 33 con Direct3D 11, OpenGL y Mesa.
 - [`include/depth_contract.effect`](include/depth_contract.effect): el include de referencia para obs-shaderfilter, con los parámetros y `depth_sample()`.
 - [`shaders/lluvia-profundidad.shader`](shaders/lluvia-profundidad.shader): lluvia digital con profundidad. En modo *oclusión* la lluvia pasa entre los objetos de la foto; en modo *por bandas* cada distancia tiene su propia lluvia.
@@ -32,6 +34,8 @@ MIT (`LICENSE`), para que cualquier shader o plugin pueda adoptar el contrato y 
 # English
 
 A common format for OBS shaders to use **depth maps**: which part of a photo is near and which part is far. Whoever makes the map and whoever uses it don't need to know about each other: any shader that follows the contract works with any producer.
+
+![samples/calle.jpg, its map stored as a contract PNG (16 bits in R and G) and the same map decoded: white = near](images/depth-contract.png)
 
 - [`DEPTH_CONTRACT.md`](DEPTH_CONTRACT.md): the **Depth Contract v1** (in Spanish). Semantics (1 = near), PNG encoding (16 bits packed into R and G), shader parameters, occlusion, caching, and what was measured in OBS 33 with Direct3D 11, OpenGL and Mesa.
 - [`include/depth_contract.effect`](include/depth_contract.effect): the reference include for obs-shaderfilter, with the parameters and `depth_sample()`.
