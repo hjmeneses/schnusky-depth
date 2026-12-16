@@ -10,6 +10,8 @@
  *     automática" en la foto y espera a que llene depth_map del shader antes de capturar.
  *   - Otro filtro: filter=<id> mod=<dll> mod_data=<carpeta data> mapkey=<clave del mapa>. Con
  *     filter distinto de shader_filter, <shader> se ignora (pon "-").
+ *   - Fuente de imagen con nombre, para parámetros de textura con widget_type = "source":
+ *     src=<nombre>=<imagen> (p. ej. src=texto=titulo.png text_layer_source=texto). Se puede repetir.
  */
 
 #include <obs.h>
@@ -170,6 +172,8 @@ int main(int argc, char **argv)
 		else if (strncmp(argv[i], "mapkey=", 7) == 0)
 			mapkey = argv[i] + 7;
 	}
+	obs_source_t *named[8] = {0};
+	int named_count = 0;
 	if (!obs_startup("en-US", config, NULL))
 		return 255;
 	struct dstr p = {0}, gfx = {0};
@@ -209,6 +213,22 @@ int main(int argc, char **argv)
 		}
 	}
 
+	// Fuentes con nombre (públicas): obs-shaderfilter las busca por nombre
+	for (int i = first + 4; i < argc && named_count < 8; i++) {
+		if (strncmp(argv[i], "src=", 4) != 0)
+			continue;
+		const char *eq = strchr(argv[i] + 4, '=');
+		if (!eq)
+			continue;
+		struct dstr name = {0};
+		dstr_ncopy(&name, argv[i] + 4, eq - (argv[i] + 4));
+		obs_data_t *ns = obs_data_create();
+		obs_data_set_string(ns, "file", eq + 1);
+		named[named_count++] = obs_source_create("image_source", name.array, ns, NULL);
+		obs_data_release(ns);
+		dstr_free(&name);
+	}
+
 	obs_data_t *is = obs_data_create();
 	obs_data_set_string(is, "file", photo);
 	obs_source_t *img = obs_source_create_private("image_source", "grab-image", is);
@@ -225,7 +245,8 @@ int main(int argc, char **argv)
 			frames = atoi(argv[i] + 2);
 		else if (strncmp(argv[i], "engine", 6) == 0 || strncmp(argv[i], "config=", 7) == 0 ||
 			 strncmp(argv[i], "filter=", 7) == 0 || strncmp(argv[i], "mod=", 4) == 0 ||
-			 strncmp(argv[i], "mod_data=", 9) == 0 || strncmp(argv[i], "mapkey=", 7) == 0)
+			 strncmp(argv[i], "mod_data=", 9) == 0 || strncmp(argv[i], "mapkey=", 7) == 0 ||
+			 strncmp(argv[i], "src=", 4) == 0)
 			continue;
 		else
 			put_setting(fs, argv[i]);
@@ -335,6 +356,10 @@ int main(int argc, char **argv)
 	obs_source_filter_remove(img, filter);
 	obs_source_release(filter);
 	obs_source_release(img);
+	for (int i = 0; i < named_count; i++) {
+		obs_source_remove(named[i]);
+		obs_source_release(named[i]);
+	}
 	obs_shutdown();
 	return rc;
 }

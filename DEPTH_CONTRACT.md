@@ -329,4 +329,4 @@ Nota: `tests/depth_test.shader` usa a propósito dos samplers sobre la misma tex
 | Fog | Planeado | densidad por profundidad |
 | Particles | Planeado | oclusión |
 | Parallax | Planeado | desplazamiento UV |
-| Text | Planeado | oclusión de texto 3D |
+| Texto | **Hecho:** `shaders/texto-profundidad.shader` | oclusión (§7) de otra fuente (un título de markdown-fx con sus efectos en vivo) puesta a una profundidad fija; ajuste del contorno con máximo/mínimo en un anillo |
