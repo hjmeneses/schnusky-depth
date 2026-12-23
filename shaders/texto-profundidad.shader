@@ -119,9 +119,9 @@ float4 mainImage(VertData v_in) : TARGET
 
     if (view == 1) {
         float k = max(depth_soft, 2.0 * length(float2(ddx(d), ddy(d))));
-        float line = 1.0 - smoothstep(0.0, max(k, 1e-3), abs(d - text_depth));
+        float mark = 1.0 - smoothstep(0.0, max(k, 1e-3), abs(d - text_depth)); // "line" es reservada en HLSL
         float3 g = float3(d, d, d);
-        return float4(lerp(g, float3(1.0, 0.0, 1.0), line), 1.0);
+        return float4(lerp(g, float3(1.0, 0.0, 1.0), mark), 1.0);
     }
     if (view == 2) {
         float3 base = src.rgb * 0.35;
