@@ -3,6 +3,7 @@
 > SchnuskySoft — contrato común para consumir mapas de profundidad en shaders de OBS.
 > Estado: **v1 publicado** · Versión: `1` · Productor de referencia: [Schnusky Depth Engine](https://github.com/hjmeneses/schnusky-depth-engine)
 > Revisión 2026-12-10: verificaciones V1–V4 hechas en OBS 33 (§9); cambian el muestreo (§4, §6) y los uniforms (§5).
+> Revisión 2026-12-28: transporte de video, con el mapa en el mismo archivo (§8). Compatible: los shaders no cambian.
 
 ## 1. Propósito
 
@@ -17,7 +18,7 @@ Regla de oro: **un shader que cumple este contrato no se modifica cuando cambia 
 
 | Incluido | Fuera de alcance (v1) |
 |---|---|
-| Imágenes estáticas | Video / fuentes en vivo |
+| Imágenes estáticas y video en archivo (§8) | Fuentes en vivo |
 | Profundidad relativa | Profundidad métrica (metros) |
 | Un mapa por imagen | Múltiples capas / normales / segmentación |
 | Transporte por archivo | Texturas compartidas entre plugins |
@@ -266,6 +267,23 @@ Metadatos (`<key>.json`):
 `depth_size` ya está reescalado al aspecto de la fuente (§3). `input_size` es el lado menor que vio el modelo (un número). `producer` es opcional e informativo.
 
 El sufijo `.depth.png` del Hito 1 sigue siendo válido en el Hito 2: si existe junto a la imagen, **tiene prioridad sobre la caché**. Así el mapa manual siempre puede ganar.
+
+### Video (imagen y mapa en el mismo archivo)
+
+Un video del doble de ancho, con la imagen a la izquierda y el mapa a la derecha; o del doble de alto, con el mapa abajo. Las dos mitades miden lo mismo. Lo escribe `tools/depth_video.py`; quien lo reproduce separa las mitades en dos texturas y entrega la segunda como `depth_map` (en OBS, [Schnusky FX](https://github.com/hjmeneses/schnusky-fx) desde la 0.6.0).
+
+| Propiedad | Valor |
+|---|---|
+| Codificación | **Gris** (`R = G = B = d`), no RG16. Rango de video limitado, BT.709, croma neutro. 8 bits; 10 opcional |
+| Convención | La de §3: blanco = cerca |
+| Normalización | Una por toma, no por cuadro: nadie cambia de distancia porque otro se acercó |
+| Sincronía | El cuadro *n* del mapa es el de la imagen *n*. Se emparejan por número, no por tiempo: los WebM redondean sus tiempos y el mapa se corría un cuadro |
+
+**Los shaders no cambian:** con `R = G = d`, la fórmula de §4 da `(65280·d + 255·d) / 65535 = d`.
+
+**Por qué no RG16:** el byte bajo salta de 255 a 0 en cada escalón y un códec con pérdida lo destruye. Medido con `samples/calle.jpg` a 1024×680, error medio de la profundidad: RG16 en H.264, 0.05 (percentil 99: 0.28); gris de 8 bits en H.264, 0.0012; gris de 10 bits en HEVC o VP9, 0.0005.
+
+**En OBS 33** (Direct3D y OpenGL), un degradado en gris leído por el pack Optical Bokeh da lo mismo que el PNG del contrato: diferencia máxima 1/255, con video de 8 y de 10 bits. El motor copia el video a 8 bits por canal, así que hoy los 10 bits solo reducen el daño del códec.
 
 ## 9. Verificaciones
 
